@@ -22,9 +22,13 @@
   --gold: #d9c593;
   --dim: #abaebf;
   --side: clamp(16px, 1.4vw, 28px);
-  --edge: max(22px, env(safe-area-inset-bottom));
+  --badge-clearance: 0px;
+  --edge: max(22px, env(safe-area-inset-bottom), var(--badge-clearance));
   --control: clamp(10px, .79vw, 14px);
 }
+
+/* ZCode 角标距离底部 12px，高约 27px，预留约 10px 间隙。 */
+:root:has(> body > #zcode-site-badge) { --badge-clearance: 48px; }
 
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; }
@@ -69,12 +73,9 @@ button:hover { color: #fff8e4; }
   pointer-events: none;
 }
 .masthead > * { pointer-events: auto; }
-.wordmark { display: inline-flex; align-items: center; gap: 14px; text-align: left; }
-.wordmark .brand-orbit { color: #d3bd87; }
-.brand-orbit svg { width: 33px; height: 33px; }
-.wordmark-text { display: grid; gap: 4px; padding-left: 14px; border-left: 1px solid #ccc4ad32; }
-.wordmark-title { color: #f2f0df; line-height: 1.2; font: 600 clamp(16px, 1.4vw, 25px) var(--serif); letter-spacing: .13em; text-shadow: 0 2px 10px #000a; }
-.wordmark-sub { color: #b7aa8e; font: 10px Georgia, serif; letter-spacing: .23em; }
+.home-button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #d3bd87; }
+.home-button [data-icon] { color: inherit; }
+.home-button svg { width: 33px; height: 33px; }
 .tools { display: flex; align-items: center; padding: 3px; color: #d9d8d8; white-space: nowrap; }
 .tools button {
   position: relative;
@@ -98,32 +99,6 @@ button:hover { color: #fff8e4; }
 .tools button:hover, .mode-buttons button:hover, .flight-console button:hover, .tour-header button:hover, .exit:hover { background-color: #eef1ff19; }
 .tools i { width: 5px; height: 5px; border-radius: 50%; background: #e8cd90; box-shadow: 0 0 7px #f4cf8d9e; }
 .tools button[aria-pressed='false'] i { background: #8798a8; box-shadow: none; }
-
-.hero {
-  position: absolute;
-  bottom: clamp(100px, 11.7vh, 160px);
-  left: 50%;
-  width: min(92vw, 780px);
-  transform: translateX(-50%);
-  text-align: center;
-  pointer-events: none;
-  transition: opacity 420ms ease, translate 420ms ease;
-  text-shadow: 0 3px 22px #05050d, 0 1px 5px #000;
-}
-.hero.is-hidden { translate: 0 8px; opacity: 0; }
-.hero h1 {
-  margin: 0 0 6px;
-  font: 700 clamp(29px, 3.05vw, 61px)/1.18 var(--serif);
-  letter-spacing: .025em;
-  color: #f7f6ef;
-}
-.hero p {
-  margin: 0;
-  color: #c6cbdf;
-  font: 400 clamp(9px, 1.07vw, 17px)/1.45 'Planet Sans', sans-serif;
-  letter-spacing: .1em;
-}
-.hero b { padding: 0 .55em; color: #d9c49a; font-weight: 400; }
 
 .site-note {
   position: absolute;
@@ -263,7 +238,7 @@ kbd { color: #b9a985; font: 10px/1 system-ui, sans-serif; padding: 2px 3px; bord
   align-items: center;
   gap: 4px;
   padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
-    max(16px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    max(16px, env(safe-area-inset-bottom, 0px), var(--badge-clearance)) max(12px, env(safe-area-inset-left, 0px));
   overflow: auto;
   text-align: center;
 }
@@ -293,13 +268,10 @@ kbd { color: #b9a985; font: 10px/1 system-ui, sans-serif; padding: 2px 3px; bord
 
 @media (max-width: 950px) {
   .site-note, .sun { bottom: calc(var(--edge) + 52px); }
-  .hero { bottom: min(23vh, 151px); }
 }
 
 @media (max-height: 520px) and (min-width: 671px) {
   .site-note p { display: none; }
-  .hero { bottom: 63px; }
-  .site-note, .sun { bottom: var(--edge); }
 }
 
 @supports not (height: 100dvh) {
@@ -312,18 +284,14 @@ kbd { color: #b9a985; font: 10px/1 system-ui, sans-serif; padding: 2px 3px; bord
     --safe-top: calc(8px + env(safe-area-inset-top, 0px));
     --safe-left: max(12px, calc(6px + env(safe-area-inset-left, 0px)));
     --safe-right: max(12px, calc(6px + env(safe-area-inset-right, 0px)));
-    --safe-bottom: calc(9px + env(safe-area-inset-bottom, 0px));
+    --safe-bottom: max(calc(9px + env(safe-area-inset-bottom, 0px)), var(--badge-clearance));
     --control: 13px;
   }
 
   :is(button, input):focus-visible { outline-offset: -2px; }
   .panel { backdrop-filter: none; background: linear-gradient(160deg, #151a30f2, #080d1df2 74%); }
   .masthead { inset: var(--safe-top) var(--safe-right) auto var(--safe-left); align-items: center; gap: 10px; z-index: 5; }
-  .wordmark { min-height: 44px; gap: 7px; }
-  .wordmark .brand-orbit svg { width: 27px; height: 27px; }
-  .wordmark-text { padding-left: 7px; }
-  .wordmark-title { font-size: clamp(14px, 3.7vw, 19px); letter-spacing: .04em; }
-  .wordmark-sub { display: none; }
+  .home-button svg { width: 27px; height: 27px; }
   .tools-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; min-height: 44px; padding-inline: 12px; }
   .tools { position: absolute; top: calc(100% + 8px); right: 0; display: none; min-width: 164px; padding: 4px; border-radius: 17px; max-height: 55vh; overflow-y: auto; }
   #exhibit[data-panel='tools'] .tools { display: grid; }
@@ -340,9 +308,6 @@ kbd { color: #b9a985; font: 10px/1 system-ui, sans-serif; padding: 2px 3px; bord
     margin-inline: auto;
     pointer-events: none;
   }
-  .hero { position: static; width: 100%; transform: none; margin-bottom: clamp(16px, 5vh, 46px); }
-  .hero h1 { margin-bottom: 5px; font-size: clamp(23px, 6.6vw, 39px); }
-  .hero p { font-size: clamp(9px, 2.25vw, 12px); letter-spacing: .06em; }
   .dock-controls { display: block; position: relative; }
   .console { position: static; translate: none; display: grid; gap: 7px; pointer-events: auto; }
   .destinations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 4px; border-radius: 19px; }
@@ -402,13 +367,24 @@ kbd { color: #b9a985; font: 10px/1 system-ui, sans-serif; padding: 2px 3px; bord
 
   @media (max-height: 500px) {
     .explore-dock { max-width: none; }
-    .hero { margin-bottom: 12px; }
-    .hero h1 { font-size: 23px; }
-    .hero p { font-size: 9px; }
     .touch-zoom { top: 37%; }
+  }
+  @media (orientation: portrait) and (max-height: 720px) {
+    :root:has(> body > #zcode-site-badge) .touch-zoom {
+      top: calc(var(--safe-top) + 52px);
+      right: auto;
+      left: var(--safe-left);
+    }
   }
   @media (min-width: 500px) and (max-height: 500px) {
     .destinations { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    /* 角标抬高底部面板后，横屏缩放控件与设置并排，避免被光照面板盖住。 */
+    :root:has(> body > #zcode-site-badge) .touch-zoom {
+      top: var(--safe-top);
+      right: calc(var(--safe-right) + 82px);
+      grid-auto-flow: column;
+    }
+    :root:has(> body > #zcode-site-badge) .touch-zoom button + button { border-top: 0; border-left: 1px solid #b5b9d027; }
   }
   @media (min-width: 741px) and (max-height: 500px) {
     .console { grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
@@ -438,8 +414,4 @@ kbd { color: #b9a985; font: 10px/1 system-ui, sans-serif; padding: 2px 3px; bord
   }
   .flight-pad button[data-key='s'] { grid-column: 4; }
   .flight-pad button:active { background: #315674a8; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero { transition: none; }
 }

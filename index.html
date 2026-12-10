@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#080a15" />
     <meta name="description" content="探索双带星环下的远古星球，掠过雪岭、翡翠湖与古文明遗迹。" />
     <link rel="icon" type="image/png" href="/src/assets/orbit.png" />
-    <title>群星环绕的远古星球</title>
+    <title>远古星球</title>
   </head>
   <body>
     <main id="exhibit" data-mode="explore">
@@ -14,13 +14,7 @@
       <div class="vignette" aria-hidden="true"></div>
 
       <header class="masthead explore-ui">
-        <button class="wordmark" id="home" type="button" aria-label="群星环绕的远古星球，返回全景">
-          <span class="brand-orbit" data-icon="planet" aria-hidden="true"></span>
-          <span class="wordmark-text">
-            <span class="wordmark-title">群星环绕的远古星球</span>
-            <span class="wordmark-sub">ANCIENT PLANET · LIVING WORLD IN THE RINGS</span>
-          </span>
-        </button>
+        <button class="home-button" id="home" type="button" aria-label="返回全景" title="返回全景"><span data-icon="planet" aria-hidden="true"></span></button>
         <button class="tools-toggle panel" id="tools-toggle" type="button" aria-controls="tools" aria-expanded="false"><span data-icon="settings"></span>设置</button>
         <div class="tools panel" id="tools" role="group" aria-label="画面与声音">
           <button type="button" id="sound" title="开启环境声" aria-label="环境声" aria-pressed="false"><span data-icon="muted"></span><span class="sound-label" id="sound-label">环境声 · 关</span></button>
@@ -40,14 +34,10 @@
       </div>
 
       <div class="explore-dock explore-ui">
-        <section class="hero" id="hero" aria-labelledby="title">
-          <h1 id="title">群星环绕的远古星球</h1>
-          <p>ANCIENT PLANET <b>·</b> A REAL-TIME THREE.JS EXHIBIT</p>
-        </section>
         <div class="dock-controls">
           <aside class="site-note" id="site-note" aria-label="地貌档案">
             <div class="note-kicker"><span id="note-number">I</span><i></i><span id="note-category">ORBITAL OVERVIEW · LIVING ANCIENT BIOSPHERE</span></div>
-            <h2 id="note-title">群星环绕的远古星球</h2>
+            <h2 id="note-title">星环与地貌</h2>
             <p id="note-copy">双带碎石星环环抱的生机古星。极地雪岭、翡翠明湖、苍蓝内海与向阳花海间，古驿道串联起地貌奇观与远古遗迹。</p>
             <p class="note-meta" id="note-meta">RADIUS 6.0 · INLAND SEAS &amp; DRIFTING CLOUDS</p>
           </aside>
@@ -83,7 +73,7 @@
           <span id="tour-count">I / VI</span>
           <button class="panel" type="button" id="exit-tour">退出巡礼 <kbd>Esc</kbd></button>
         </div>
-        <div class="tour-caption">
+        <div class="tour-caption" id="tour-caption" hidden>
           <p id="tour-category"></p>
           <h2 id="tour-title"></h2>
         </div>
@@ -117,8 +107,8 @@
       <section class="static-view" id="static-view" aria-labelledby="static-title" hidden>
         <img src="/src/assets/panorama.webp?no-inline" width="1250" height="900" alt="双带碎石星环环绕在雪山、湖泊和古迹之外" loading="lazy" decoding="async" />
         <div class="static-copy">
-          <h1 id="static-title">群星环绕的远古星球</h1>
-          <p role="status">静态全景 · 实时模式需要 WebGL 2</p>
+          <h1 id="static-title">静态全景</h1>
+          <p role="status">实时模式需要 WebGL 2</p>
           <button class="panel" id="retry-scene" type="button">重试实时模式</button>
         </div>
       </section>

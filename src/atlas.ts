@@ -40,11 +40,11 @@ export type Site = {
 export const sites: Site[] = [
   {
     name: '全景',
-    title: '群星环绕的远古星球',
+    title: '星环与地貌',
     category: 'ORBITAL OVERVIEW · LIVING ANCIENT BIOSPHERE',
     copy: '双带碎石星环环抱的生机古星。极地雪岭、翡翠明湖、苍蓝内海与向阳花海间，古驿道串联起地貌奇观与远古遗迹。',
     meta: 'RADIUS 6.0 · INLAND SEAS & DRIFTING CLOUDS',
-    caption: '群星环绕的远古星球',
+    caption: '',
     normal: direction(13, -4),
     level: RADIUS,
     clearing: 0,

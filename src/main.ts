@@ -46,7 +46,6 @@ async function main() {
   const boot = byId('boot')
   const staticView = byId('static-view')
   const legend = byId('landmark')
-  const hero = byId('hero')
   const toast = byId('toast')
   const direct = byId('destinations')
   const sun = byId<HTMLInputElement>('sun-angle')
@@ -104,7 +103,7 @@ async function main() {
     const origin = host.getBoundingClientRect().top
     return {
       top: root.querySelector('.masthead')!.getBoundingClientRect().bottom - origin + 8,
-      bottom: hero.getBoundingClientRect().top - origin - 10,
+      bottom: root.querySelector('.console')!.getBoundingClientRect().top - origin - 10,
     }
   }
 
@@ -141,12 +140,17 @@ async function main() {
       updateAwakened()
       announce(`${name}已唤醒`)
     }, overviewFrame)
-    if (compact() && matchMedia('(any-pointer: coarse)').matches) { globe.setQuality(false) }
     globe.renderer.domElement.addEventListener('webglcontextlost', showStatic)
     globe.renderer.domElement.addEventListener('webglcontextrestored', () => {
       staticView.hidden = true
       delete root.dataset.render
     })
+    // 云端角标可能在首帧后抬高底栏，需要重新测量全景的可用空间。
+    new MutationObserver(records => {
+      if (mode === 'explore' && compact() && records.some(({ addedNodes, removedNodes }) =>
+        [...addedNodes, ...removedNodes].some(node => node instanceof HTMLElement && node.id === 'zcode-site-badge')
+      )) { globe.reframeOverview() }
+    }).observe(document.body, { childList: true })
     await globe.load()
   } catch (error) {
     console.error(error)
@@ -190,7 +194,6 @@ async function main() {
     byId('note-title').textContent = site.title
     byId('note-copy').textContent = site.copy
     byId('note-meta').textContent = site.meta
-    hero.classList.toggle('is-hidden', index !== 0)
     buttons.forEach((button, position) => button.setAttribute('aria-pressed', String(position === index)))
   }
 
@@ -234,7 +237,8 @@ async function main() {
     shotStart = now
     const site = sites[index]
     byId('tour-count').textContent = `${romans[index]} / VI`
-    byId('tour-category').textContent = index ? site.category : 'ANCIENT WORLD IN THE RINGS'
+    byId('tour-caption').hidden = !site.caption
+    byId('tour-category').textContent = site.category
     byId('tour-title').textContent = site.caption
     globe.goTo(index, true)
   }
@@ -271,10 +275,7 @@ async function main() {
     animateSun(now)
     if (mode === 'tour') { updateTour(now) }
     globe.render(now, mode === 'tour')
-    if (mode === 'explore') {
-      hero.classList.toggle('is-hidden', !globe.showingHero())
-      updateLegend()
-    }
+    if (mode === 'explore') { updateLegend() }
     if (mode === 'flight') {
       const state = globe.flight.autopilot ? '星海观测梭 · 航线巡航' : '星海观测梭 · 自由巡航'
       if (state !== announcement) {
@@ -534,6 +535,7 @@ async function main() {
 
   showQuality()
   setSun(sunlight)
+  playSun(!globe.reduceMotion)
   showSite(0)
   boot.hidden = true
   requestAnimationFrame(animate)
