@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { NORTH, TAU, direction, sampleTerrain, sanctuaries, sites } from './atlas'
+import { NORTH, RADIUS, TAU, direction, sampleTerrain, sanctuaries, sites } from './atlas'
 
 export type CameraPose = { eye: T.Vector3; focus: T.Vector3; up: T.Vector3 }
 
@@ -9,6 +9,57 @@ const route = new T.CatmullRomCurve3([
   direction(26, 48), sites[5].normal, direction(-24, 44),
   direction(-47, 4), sites[4].normal, direction(-47, -53), direction(-64, -18),
 ], true, 'centripetal')
+const routeSpeed = .031
+const lookAheadSeconds = 1.08
+const shuttleReach = .58
+const verticalClearance = .24
+
+type FlightObstacle = { direction: T.Vector3; limit: number; height: number }
+
+function measureObstacles(structures: readonly T.Group[]): FlightObstacle[] {
+  const bounds = new T.Box3()
+  const childBounds = new T.Box3()
+  const pivot = new T.Vector3()
+  const corner = new T.Vector3()
+  return structures.map(structure => {
+    structure.updateWorldMatrix(true, true)
+    bounds.makeEmpty()
+    for (const child of structure.children) {
+      if (child instanceof T.Mesh) {
+        if (!child.geometry.boundingBox) { child.geometry.computeBoundingBox() }
+        bounds.union(childBounds.copy(child.geometry.boundingBox!).applyMatrix4(child.matrix))
+      } else {
+        // 天球和星门有旋转子组，用绕枢轴的包络覆盖它们的任意姿态。
+        child.getWorldPosition(pivot)
+        let squaredRadius = 0
+        child.traverse(part => {
+          if (!(part instanceof T.Mesh)) { return }
+          const vertices = part.geometry.attributes.position
+          for (let i = 0; i < vertices.count; i++) {
+            corner.fromBufferAttribute(vertices, i).applyMatrix4(part.matrixWorld)
+            squaredRadius = Math.max(squaredRadius, corner.distanceToSquared(pivot))
+          }
+        })
+        const radius = Math.sqrt(squaredRadius)
+        bounds.expandByPoint(corner.copy(child.position).addScalar(radius))
+        bounds.expandByPoint(corner.copy(child.position).addScalar(-radius))
+      }
+    }
+    const axis = structure.getWorldPosition(new T.Vector3())
+    const base = axis.length()
+    const width = Math.hypot(
+      Math.max(-bounds.min.x, bounds.max.x),
+      Math.max(-bounds.min.z, bounds.max.z),
+    )
+    // 在球面上扩出机翼和尾焰的横向余量，建筑顶部按离星球中心的距离计算。
+    const angle = Math.atan2(width, base + bounds.min.y) + Math.asin(shuttleReach / RADIUS)
+    return {
+      direction: axis.normalize(),
+      limit: Math.cos(angle),
+      height: Math.hypot(base + bounds.max.y, width) + verticalClearance,
+    }
+  })
+}
 
 function shuttle() {
   const craft = new T.Group()
@@ -117,6 +168,10 @@ export class Flight {
   private forward = new T.Vector3()
   private right = new T.Vector3()
   private work = new T.Vector3()
+  private lastDirection = new T.Vector3()
+  private probe = new T.Vector3()
+  private sweepTangent = new T.Vector3()
+  private readonly obstacles: FlightObstacle[]
   private matrix = new T.Matrix4()
   private pose: CameraPose = { eye: new T.Vector3(), focus: new T.Vector3(), up: new T.Vector3() }
   private pathPosition = 0
@@ -128,7 +183,8 @@ export class Flight {
   private trailClock = 0
   private initialized = false
 
-  constructor(scene: T.Scene, private onAwaken: (name: string) => void) {
+  constructor(scene: T.Scene, structures: readonly T.Group[], private onAwaken: (name: string) => void) {
+    this.obstacles = measureObstacles(structures)
     scene.add(this.model.craft, ...this.trails.map(streak => streak.line))
     this.setVisible(false)
   }
@@ -200,8 +256,49 @@ export class Flight {
     route.getPointAt(this.pathPosition, this.radial).normalize()
     route.getTangentAt(this.pathPosition, this.forward)
     this.forward.addScaledVector(this.radial, -this.forward.dot(this.radial)).normalize()
-    this.height = sampleTerrain(this.radial).height + .66
+    this.height = Math.max(sampleTerrain(this.radial).height + .66, this.obstacleHeight(this.radial, this.radial))
     this.initialized = false
+  }
+
+  private obstacleHeight(from: T.Vector3, to: T.Vector3) {
+    const cosine = from.dot(to)
+    const tangent = this.sweepTangent.copy(to).addScaledVector(from, -cosine)
+    const sine = tangent.length()
+    if (sine > 1e-6) { tangent.divideScalar(sine) }
+    let floor = 0
+    for (const obstacle of this.obstacles) {
+      const atStart = from.dot(obstacle.direction)
+      const along = tangent.dot(obstacle.direction)
+      // 取扫过的球面短弧上离建筑最近的点，避免低帧率时跨过窄建筑。
+      const closest = sine > 1e-6 && atStart > 0 && along > 0 && along * cosine < atStart * sine
+        ? Math.hypot(atStart, along)
+        : Math.max(atStart, to.dot(obstacle.direction))
+      if (closest >= obstacle.limit) { floor = Math.max(floor, obstacle.height) }
+    }
+    return floor
+  }
+
+  private anticipateObstacles(speed: number) {
+    if (!this.autopilot) {
+      this.probe.copy(this.radial).addScaledVector(this.forward, speed * lookAheadSeconds).normalize()
+      return this.obstacleHeight(this.radial, this.probe)
+    }
+    let height = 0
+    this.lastDirection.copy(this.radial)
+    for (let i = 1; i <= 4; i++) {
+      // 自动航线会弯曲，沿后续航点逐段检查，而不是只向机头方向延长。
+      const ahead = (this.pathPosition + routeSpeed * lookAheadSeconds * i / 4) % 1
+      route.getPointAt(ahead, this.probe).normalize()
+      height = Math.max(height, this.obstacleHeight(this.lastDirection, this.probe))
+      this.lastDirection.copy(this.probe)
+    }
+    return height
+  }
+
+  keepCameraClear(eye: T.Vector3) {
+    const normal = this.probe.copy(eye).normalize()
+    const floor = this.obstacleHeight(normal, normal)
+    if (eye.length() < floor) { eye.setLength(floor) }
   }
 
   update(dt: number, time: number): CameraPose {
@@ -212,22 +309,25 @@ export class Flight {
     const reverse = pressed('s') || pressed('arrowdown')
     this.taps.clear()
     const turn = Number(left) - Number(right)
+    const speed = boost ? .57 : reverse ? -.22 : .217
+    this.lastDirection.copy(this.radial)
     if (this.autopilot) {
-      this.pathPosition = (this.pathPosition + dt * .031) % 1
+      this.pathPosition = (this.pathPosition + dt * routeSpeed) % 1
       route.getPointAt(this.pathPosition, this.radial).normalize()
       route.getTangentAt(this.pathPosition, this.forward)
     } else {
       this.forward.applyAxisAngle(this.radial, turn * dt * 1.36)
-      const speed = boost ? .57 : reverse ? -.22 : .217
       this.radial.addScaledVector(this.forward, speed * dt).normalize()
     }
     this.forward.addScaledVector(this.radial, -this.forward.dot(this.radial)).normalize()
     this.right.crossVectors(this.radial, this.forward).normalize()
     const surface = sampleTerrain(this.radial).height
-    const ahead = this.work.copy(this.radial).addScaledVector(this.forward, .098).normalize()
+    const ahead = this.work.copy(this.radial).addScaledVector(this.forward, !this.autopilot && speed < 0 ? -.098 : .098).normalize()
     const clearance = Math.max(surface, sampleTerrain(ahead).height - .13)
-    const target = clearance + .67
-    this.height = Math.max(surface + .47, T.MathUtils.damp(this.height, target, 5.5, dt))
+    const floor = this.obstacleHeight(this.lastDirection, this.radial)
+    const target = Math.max(clearance + .67, floor, this.anticipateObstacles(speed))
+    const damping = target < this.height ? 2.8 : 5.5
+    this.height = Math.max(surface + .47, floor, T.MathUtils.damp(this.height, target, damping, dt))
     this.tilt = T.MathUtils.damp(this.tilt, turn * .46, 5.5, dt)
 
     const { craft, flame, pulse } = this.model
@@ -274,6 +374,7 @@ export class Flight {
       .addScaledVector(this.radial, (.64 + this.pitch) * this.distance)
     const eyeSurface = sampleTerrain(ahead.copy(eye).normalize()).height
     if (eye.length() < eyeSurface + .18) { eye.setLength(eyeSurface + .18) }
+    this.keepCameraClear(eye)
     this.pose.focus.copy(craft.position).addScaledVector(this.forward, this.chasing ? .57 : .18)
       .addScaledVector(this.radial, -.19)
     this.pose.up.copy(this.radial)

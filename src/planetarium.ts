@@ -82,7 +82,7 @@ export class Planetarium {
     this.rings = makeRings(this.scene, this.pixelRatio())
     this.atmosphere = makeAtmosphere(this.scene, this.sunDirection)
     this.clouds = makeClouds(this.scene)
-    this.flight = new Flight(this.scene, onAwaken)
+    this.flight = new Flight(this.scene, this.ruins.structures, onAwaken)
     this.setSun(-47)
     this.resize()
     this.host.append(this.renderer.domElement)
@@ -323,6 +323,7 @@ export class Planetarium {
       this.offset.copy(this.pose.eye).sub(this.pose.focus).applyAxisAngle(this.pose.up, dt * amount)
       this.pose.eye.copy(this.pose.focus).add(this.offset)
     }
+    if (flightPose) { this.flight.keepCameraClear(this.pose.eye) }
 
     if (!this.reduceMotion) {
       this.rings.orbit.rotation.y = .37 + this.seconds * .017

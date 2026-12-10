@@ -371,6 +371,8 @@ export function makeRuins(scene: T.Scene) {
   monoliths(landmarks[3])
   flowerCourt(landmarks[4])
   for (const index of [0, 3, 4]) { landmarks[index].finish() }
+  const monuments = landmarks.map(entry => entry.object)
+  const structures = [...monuments]
 
   const settlements = [
     [10, -62], [1, -33], [15, 24], [-17, 24], [-19, -27], [-41, -16], [-48, 18], [-36, 38], [-48, 59],
@@ -381,6 +383,7 @@ export function makeRuins(scene: T.Scene) {
     const object = new Ruin(anchor(direction(lat, lon), i * 93.5, -.026))
     smallSettlement(object, i + 147)
     scene.add(object.finish())
+    structures.push(object.object)
   })
 
   const mesas = [
@@ -392,6 +395,7 @@ export function makeRuins(scene: T.Scene) {
     const object = new Ruin(anchor(direction(lat, lon), i * 113.7, -.011))
     mesa(object, width, height, i + 51)
     scene.add(object.finish())
+    structures.push(object.object)
   })
 
   for (const [lat, lon, angle] of [[-20, 15, -17], [-4, 74, 42]]) {
@@ -403,6 +407,7 @@ export function makeRuins(scene: T.Scene) {
     bridge.box(.735, .022, .013, 0, .300, .053, dark)
     bridge.box(.735, .022, .013, 0, .300, -.053, dark)
     scene.add(bridge.finish())
+    structures.push(bridge.object)
   }
 
   path(scene, [sites[1].normal, direction(17, -30), direction(4, -28), sites[2].normal], .021)
@@ -414,7 +419,8 @@ export function makeRuins(scene: T.Scene) {
   const heading = new T.Quaternion()
   const position = new T.Vector3()
   return {
-    landmarks: landmarks.map(entry => entry.object),
+    landmarks: monuments,
+    structures,
     update(time: number) {
       armillary.rotation.y = time * .43
       portal.rotation.set(.25 * Math.sin(time * .68), time * .62, time * .22)
