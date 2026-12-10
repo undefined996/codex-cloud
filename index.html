@@ -21,45 +21,56 @@
             <span class="wordmark-sub">ANCIENT PLANET · LIVING WORLD IN THE RINGS</span>
           </span>
         </button>
-        <div class="tools panel" role="group" aria-label="画面与声音">
-          <button type="button" id="sound" title="开启环境声" aria-label="环境声" aria-pressed="false"><span data-icon="muted"></span></button>
+        <button class="tools-toggle panel" id="tools-toggle" type="button" aria-controls="tools" aria-expanded="false"><span data-icon="settings"></span>设置</button>
+        <div class="tools panel" id="tools" role="group" aria-label="画面与声音">
+          <button type="button" id="sound" title="开启环境声" aria-label="环境声" aria-pressed="false"><span data-icon="muted"></span><span class="sound-label" id="sound-label">环境声 · 关</span></button>
           <button type="button" id="quality" title="切换渲染画质" aria-label="典藏高画质" aria-pressed="true"><span data-icon="star"></span><span id="quality-text">典藏 · 高画质</span><i></i></button>
           <button type="button" id="capture" title="下载 2 倍分辨率壁纸" aria-label="下载 2 倍分辨率壁纸"><span data-icon="camera"></span><span>2× 壁纸</span></button>
           <button type="button" id="clean" title="进入纯净模式" aria-label="纯净模式"><span data-icon="eye"></span><span>纯净模式</span></button>
         </div>
       </header>
 
-      <section class="hero explore-ui" id="hero" aria-labelledby="title">
-        <h1 id="title">群星环绕的远古星球</h1>
-        <p>ANCIENT PLANET <b>·</b> A REAL-TIME THREE.JS EXHIBIT</p>
-      </section>
-
-      <aside class="site-note explore-ui" aria-label="地貌档案">
-        <div class="note-kicker"><span id="note-number">I</span><i></i><span id="note-category">ORBITAL OVERVIEW · LIVING ANCIENT BIOSPHERE</span></div>
-        <h2 id="note-title">群星环绕的远古星球</h2>
-        <p id="note-copy">双带碎石星环环抱的生机古星。极地雪岭、翡翠明湖、苍蓝内海与向阳花海间，古驿道串联起地貌奇观与远古遗迹。</p>
-        <p class="note-meta" id="note-meta">RADIUS 6.0 · INLAND SEAS &amp; DRIFTING CLOUDS</p>
-      </aside>
-
       <div class="landmark explore-ui" id="landmark" hidden>
         <span class="landmark-reticle" aria-hidden="true"></span><span id="landmark-text"></span>
       </div>
 
-      <nav class="console explore-ui" aria-label="探索模式">
-        <div class="destinations panel" id="destinations" role="group" aria-label="地貌机位"></div>
-        <div class="mode-buttons">
-          <button class="panel" type="button" id="start-flight"><span data-icon="ship"></span>巡航飞行</button>
-          <button class="panel" type="button" id="start-tour"><span data-icon="film"></span>电影巡礼</button>
-        </div>
-      </nav>
+      <div class="touch-zoom panel explore-ui" role="group" aria-label="星球缩放">
+        <button id="zoom-in" type="button" aria-label="放大"><span data-icon="plus"></span></button>
+        <button id="zoom-out" type="button" aria-label="缩小"><span data-icon="minus"></span></button>
+      </div>
 
-      <section class="sun panel explore-ui" aria-label="太阳光照">
-        <button class="sun-play" id="sun-play" type="button" aria-label="播放昼夜变化" aria-pressed="false"><span data-icon="play"></span></button>
-        <div class="sun-dial">
-          <div class="sun-label"><label for="sun-angle">太阳经度</label><output id="sun-value" for="sun-angle">47°W</output></div>
-          <input id="sun-angle" type="range" min="-180" max="180" step="1" value="-47" />
+      <div class="explore-dock explore-ui">
+        <section class="hero" id="hero" aria-labelledby="title">
+          <h1 id="title">群星环绕的远古星球</h1>
+          <p>ANCIENT PLANET <b>·</b> A REAL-TIME THREE.JS EXHIBIT</p>
+        </section>
+        <div class="dock-controls">
+          <aside class="site-note" id="site-note" aria-label="地貌档案">
+            <div class="note-kicker"><span id="note-number">I</span><i></i><span id="note-category">ORBITAL OVERVIEW · LIVING ANCIENT BIOSPHERE</span></div>
+            <h2 id="note-title">群星环绕的远古星球</h2>
+            <p id="note-copy">双带碎石星环环抱的生机古星。极地雪岭、翡翠明湖、苍蓝内海与向阳花海间，古驿道串联起地貌奇观与远古遗迹。</p>
+            <p class="note-meta" id="note-meta">RADIUS 6.0 · INLAND SEAS &amp; DRIFTING CLOUDS</p>
+          </aside>
+
+          <nav class="console" aria-label="探索模式">
+            <div class="destinations panel" id="destinations" role="group" aria-label="地貌机位"></div>
+            <div class="mode-buttons">
+              <button class="panel" type="button" id="start-flight"><span data-icon="ship"></span>巡航飞行</button>
+              <button class="panel" type="button" id="start-tour"><span data-icon="film"></span>电影巡礼</button>
+              <button class="dock-toggle panel" id="sun-toggle" type="button" aria-controls="light-panel" aria-expanded="false">光照</button>
+              <button class="dock-toggle panel" id="note-toggle" type="button" aria-controls="site-note" aria-expanded="false">地貌档案</button>
+            </div>
+          </nav>
+
+          <section class="sun panel" id="light-panel" aria-label="太阳光照">
+            <button class="sun-play" id="sun-play" type="button" aria-label="播放昼夜变化" aria-pressed="false"><span data-icon="play"></span></button>
+            <div class="sun-dial">
+              <div class="sun-label"><label for="sun-angle">太阳经度</label><output id="sun-value" for="sun-angle">47°W</output></div>
+              <input id="sun-angle" type="range" min="-180" max="180" step="1" value="-47" />
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
 
       <div class="clean-ui">
         <button class="exit panel" id="exit-clean" type="button"><span data-icon="eye"></span>退出纯净 <kbd>Esc</kbd></button>
@@ -76,6 +87,8 @@
           <p id="tour-category"></p>
           <h2 id="tour-title"></h2>
         </div>
+        <button class="tour-step panel" id="tour-previous" type="button" aria-label="上一个机位"><span data-icon="left"></span></button>
+        <button class="tour-step panel" id="tour-next" type="button" aria-label="下一个机位"><span data-icon="right"></span></button>
         <div class="tour-progress" aria-hidden="true"><span id="tour-progress"></span></div>
       </section>
 
@@ -87,9 +100,9 @@
         </div>
         <div class="flight-pad" role="group" aria-label="飞行方向">
           <button class="panel" data-key="a" type="button" aria-label="向左转">←</button>
-          <button class="panel" data-key="w" type="button" aria-label="加速">↑</button>
-          <button class="panel" data-key="s" type="button" aria-label="减速和后退">↓</button>
           <button class="panel" data-key="d" type="button" aria-label="向右转">→</button>
+          <button class="panel" data-key="s" type="button" aria-label="减速和后退">↓</button>
+          <button class="panel" data-key="w" type="button" aria-label="加速">↑</button>
         </div>
         <div class="flight-console panel">
           <p>WASD 飞行 · 拖拽视角 · 滚轮缩放</p>
@@ -98,6 +111,15 @@
           <button type="button" id="flight-camera">视角 · <span id="flight-camera-name">追尾</span> <kbd>V</kbd></button>
           <button type="button" id="flight-wind" aria-pressed="false">风声 · <span id="flight-wind-name">关</span> <kbd>M</kbd></button>
           <button type="button" id="exit-flight">退出巡航 <kbd>Esc</kbd></button>
+        </div>
+      </section>
+
+      <section class="static-view" id="static-view" aria-labelledby="static-title" hidden>
+        <img src="/src/assets/panorama.webp?no-inline" width="1250" height="900" alt="双带碎石星环环绕在雪山、湖泊和古迹之外" loading="lazy" decoding="async" />
+        <div class="static-copy">
+          <h1 id="static-title">群星环绕的远古星球</h1>
+          <p role="status">静态全景 · 实时模式需要 WebGL 2</p>
+          <button class="panel" id="retry-scene" type="button">重试实时模式</button>
         </div>
       </section>
 

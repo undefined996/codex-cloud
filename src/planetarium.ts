@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { NORTH, direction, sampleTerrain, sites } from './atlas'
+import { NORTH, RADIUS, direction, sampleTerrain, sites } from './atlas'
 import { Flight, type CameraPose } from './flight'
 import { makeRuins } from './ruins'
 import { makeAtmosphere, makeClouds, makeRings, makeSky } from './space'
@@ -10,6 +10,7 @@ const copyPose = (pose: CameraPose): CameraPose => ({
 })
 
 type Transition = { from: CameraPose; to: CameraPose; start: number; duration: number; lift: number; arc: T.Quaternion }
+type OverviewFrame = { top: number; bottom: number }
 
 export class Planetarium {
   readonly renderer: T.WebGLRenderer
@@ -26,6 +27,7 @@ export class Planetarium {
   private last = 0
   private seconds = 0
   private needsDraw = true
+  private heroDistance = 19
   private rove = new T.Vector3()
   private offset = new T.Vector3()
   private pivot = new T.Vector3()
@@ -43,7 +45,11 @@ export class Planetarium {
   private nature: ReturnType<typeof makeNature>
   private ruins: ReturnType<typeof makeRuins>
 
-  constructor(private host: HTMLElement, onAwaken: (name: string) => void) {
+  constructor(
+    private host: HTMLElement,
+    onAwaken: (name: string) => void,
+    private overviewFrame: () => OverviewFrame | null,
+  ) {
     this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = T.SRGBColorSpace
     this.renderer.toneMapping = T.ACESFilmicToneMapping
@@ -53,7 +59,7 @@ export class Planetarium {
     this.renderer.shadowMap.autoUpdate = false
     this.renderer.setClearColor('#060813')
     this.renderer.domElement.tabIndex = 0
-    this.renderer.domElement.setAttribute('aria-label', '三维星球，拖拽旋转，滚轮缩放')
+    this.renderer.domElement.setAttribute('aria-label', '三维星球，拖拽旋转，双指或滚轮缩放')
     const blueFill = new T.DirectionalLight('#6689d8', .41)
     blueFill.position.set(6, -3, -4)
     const { shadow } = this.light
@@ -103,7 +109,8 @@ export class Planetarium {
     this.renderer.setPixelRatio(this.pixelRatio())
     this.renderer.setSize(width, height, false)
     this.needsDraw = true
-    if (this.autoOrbit && !this.selected && !this.inFlight && !this.transition) {
+    if (this.autoOrbit && !this.selected && !this.inFlight) {
+      this.transition = void 0
       this.pose = this.overview()
       this.apply()
     }
@@ -132,8 +139,22 @@ export class Planetarium {
 
   private overview(cinema = false): CameraPose {
     const portrait = this.camera.aspect < .9
-    const distance = portrait ? 27 + 11 / this.camera.aspect : cinema ? 22.3 : 29.0
-    const focus = new T.Vector3(0, portrait ? -2.65 : cinema ? -.02 : -.90, 0)
+    const frame = cinema ? null : this.overviewFrame()
+    let distance = portrait ? 27 + 11 / this.camera.aspect : cinema ? 22.3 : 29.0
+    let aim = portrait ? -2.65 : cinema ? -.02 : -.90
+    this.heroDistance = 19
+    if (frame && frame.bottom > frame.top + 36) {
+      const height = this.host.clientHeight
+      const available = frame.bottom - frame.top
+      const diameter = Math.min(this.host.clientWidth * .72, available * .88)
+      const center = frame.top + diameter / 2 + (available - diameter) * .61
+      const slope = Math.tan(T.MathUtils.degToRad(this.camera.fov / 2))
+      // 以可见区域的像素直径反推镜头距离，让标题和控件留在星球外侧。
+      distance = Math.min(110, (RADIUS + .4) * Math.hypot(1, height / (diameter * slope)))
+      aim = (center * 2 / height - 1) * distance * slope
+      this.heroDistance = distance * .84
+    }
+    const focus = new T.Vector3(0, aim, 0)
     const eye = direction(cinema ? 15 : 13, cinema ? -10 : -4).multiplyScalar(distance)
     return { eye, focus, up: NORTH.clone() }
   }
@@ -232,14 +253,14 @@ export class Planetarium {
     const { eye, focus } = this.pose
     const arm = this.offset.copy(eye).sub(focus)
     const min = this.selected ? .91 : 7.7
-    const max = this.selected ? 18.6 : 83
+    const max = this.selected ? 18.6 : Math.min(117, Math.max(83, this.heroDistance * 1.7))
     arm.setLength(T.MathUtils.clamp(arm.length() * ratio, min, max))
     eye.copy(focus).add(arm)
     this.keepAboveSurface(eye, .27)
   }
 
   showingHero() {
-    return this.selected === 0 && this.pose.eye.length() > 19.0
+    return this.selected === 0 && this.pose.eye.length() > this.heroDistance
   }
 
   projectLandmark(index: number) {

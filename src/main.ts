@@ -14,6 +14,11 @@ const icons: Record<string, string> = {
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none"/>',
   play: '<path d="M8.5 4.5 19 12 8.5 19.5z" fill="currentColor" stroke="none"/>',
   pause: '<path d="M9 6v12m6-12v12" stroke-width="2.4"/>',
+  settings: '<path d="M4 7h16M4 12h16M4 17h16"/><path d="M8 5v4m8 1v4m-6 1v4" stroke-width="2.3"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  minus: '<path d="M5 12h14"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
 }
 
 function glyph(name: string) {
@@ -33,10 +38,13 @@ for (const item of document.querySelectorAll<HTMLElement>('[data-icon]')) {
 }
 
 type ExhibitMode = 'explore' | 'clean' | 'tour' | 'flight'
+type ExplorePanel = 'tools' | 'sun' | 'note'
 
 async function main() {
   const root = byId('exhibit')
+  const host = byId('scene')
   const boot = byId('boot')
+  const staticView = byId('static-view')
   const legend = byId('landmark')
   const hero = byId('hero')
   const toast = byId('toast')
@@ -49,8 +57,15 @@ async function main() {
   const camera = byId('flight-camera-name')
   const tourProgress = byId('tour-progress')
   const audio = new AtmosphereAudio()
+  const panels = {
+    tools: { trigger: byId('tools-toggle'), surface: byId('tools') },
+    sun: { trigger: byId('sun-toggle'), surface: byId('light-panel') },
+    note: { trigger: byId('note-toggle'), surface: byId('site-note') },
+  }
+  const compact = () => getComputedStyle(root).getPropertyValue('--compact-layout').trim() === '1'
   let toastTimer = 0
   let mode: ExhibitMode = 'explore'
+  let panel: ExplorePanel | null = null
   let selected = 0
   let previousSite = 0
   let sunlight = Number(sun.value)
@@ -61,6 +76,46 @@ async function main() {
   let tourIndex = 0
   let shotStart = 0
   let announcement = ''
+
+  if (!CSS.supports('height', '100dvh')) {
+    const viewport = window.visualViewport
+    const fitLegacyViewport = () => {
+      if (viewport && viewport.scale > 1.01) { return }
+      root.style.setProperty('--legacy-viewport-height', `${viewport?.height ?? window.innerHeight}px`)
+    }
+    window.addEventListener('resize', fitLegacyViewport)
+    viewport?.addEventListener('resize', fitLegacyViewport)
+    fitLegacyViewport()
+  }
+
+  function setPanel(next: ExplorePanel | null) {
+    if (panel) { panels[panel].trigger.setAttribute('aria-expanded', 'false') }
+    panel = next
+    if (next) {
+      root.dataset.panel = next
+      panels[next].trigger.setAttribute('aria-expanded', 'true')
+    } else {
+      delete root.dataset.panel
+    }
+  }
+
+  function overviewFrame() {
+    if (mode !== 'explore' || !compact()) { return null }
+    const origin = host.getBoundingClientRect().top
+    return {
+      top: root.querySelector('.masthead')!.getBoundingClientRect().bottom - origin + 8,
+      bottom: hero.getBoundingClientRect().top - origin - 10,
+    }
+  }
+
+  function showStatic() {
+    setPanel(null)
+    root.dataset.render = 'static'
+    boot.hidden = true
+    staticView.hidden = false
+  }
+
+  wire('retry-scene', () => window.location.reload())
 
   const buttons = sites.map((site, i) => {
     const button = document.createElement('button')
@@ -82,14 +137,20 @@ async function main() {
 
   let globe: Planetarium
   try {
-    globe = new Planetarium(byId('scene'), name => {
+    globe = new Planetarium(host, name => {
       updateAwakened()
       announce(`${name}已唤醒`)
+    }, overviewFrame)
+    if (compact() && matchMedia('(any-pointer: coarse)').matches) { globe.setQuality(false) }
+    globe.renderer.domElement.addEventListener('webglcontextlost', showStatic)
+    globe.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      staticView.hidden = true
+      delete root.dataset.render
     })
     await globe.load()
   } catch (error) {
     console.error(error)
-    byId('boot-text').textContent = '星球绘制失败。请使用支持 WebGL 2 的浏览器并开启硬件加速。'
+    showStatic()
     return
   }
 
@@ -104,6 +165,7 @@ async function main() {
   function switchMode(next: ExhibitMode) {
     mode = next
     root.dataset.mode = next
+    setPanel(null)
     hovered = 0
     legend.hidden = true
     if (!toast.hidden) { toast.hidden = true }
@@ -177,6 +239,10 @@ async function main() {
     globe.goTo(index, true)
   }
 
+  function stepTour(step: number) {
+    beginTourShot((tourIndex + step + sites.length) % sites.length, performance.now())
+  }
+
   function updateTour(now: number) {
     const shotLength = tourIndex === 0 ? 4900 : 6000
     const fraction = Math.min(1, (now - shotStart) / shotLength)
@@ -195,10 +261,13 @@ async function main() {
       showSite(previousSite)
       globe.land(previousSite)
     }
-    byId(leaving === 'flight' ? 'start-flight' : leaving === 'tour' ? 'start-tour' : 'clean').focus({ preventScroll: true })
+    const cleanTrigger = compact() ? 'tools-toggle' : 'clean'
+    byId(leaving === 'flight' ? 'start-flight' : leaving === 'tour' ? 'start-tour' : cleanTrigger).focus({ preventScroll: true })
   }
 
   function animate(now: number) {
+    requestAnimationFrame(animate)
+    if (root.dataset.render === 'static') { return }
     animateSun(now)
     if (mode === 'tour') { updateTour(now) }
     globe.render(now, mode === 'tour')
@@ -212,7 +281,6 @@ async function main() {
         byId('flight-status').textContent = announcement = state
       }
     }
-    requestAnimationFrame(animate)
   }
 
   sun.addEventListener('input', () => {
@@ -224,23 +292,41 @@ async function main() {
     showSite(0)
     globe.goTo(0)
   })
+  for (const [name, { trigger }] of Object.entries(panels)) {
+    trigger.addEventListener('click', () => setPanel(panel === name ? null : name as ExplorePanel))
+  }
+  root.addEventListener('pointerdown', event => {
+    if (!panel || !(event.target instanceof Node)) { return }
+    const { trigger, surface } = panels[panel]
+    if (!trigger.contains(event.target) && !surface.contains(event.target)) { setPanel(null) }
+  })
+  window.addEventListener('resize', () => {
+    if (panel && !compact()) { setPanel(null) }
+  })
+  wire('zoom-in', () => globe.zoom(.84))
+  wire('zoom-out', () => globe.zoom(1 / .84))
   wire('sun-play', () => playSun(!sunPlaying))
-  wire('quality', () => {
-    const high = !globe.highQuality
-    globe.setQuality(high)
+  function showQuality() {
+    const high = globe.highQuality
     quality.setAttribute('aria-pressed', String(high))
     quality.setAttribute('aria-label', high ? '典藏高画质' : '流畅画质')
     byId('quality-text').textContent = high ? '典藏 · 高画质' : '流畅 · 标准'
+  }
+  wire('quality', () => {
+    globe.setQuality(!globe.highQuality)
+    showQuality()
   })
   wire('sound', () => {
     atmosphere = !atmosphere
     sound.setAttribute('aria-pressed', String(atmosphere))
     sound.title = atmosphere ? '关闭环境声' : '开启环境声'
+    byId('sound-label').textContent = atmosphere ? '环境声 · 开' : '环境声 · 关'
     sound.querySelector('[data-icon]')!.innerHTML = glyph(atmosphere ? 'audio' : 'muted')
     void audio.set('atmosphere', atmosphere).catch(() => {
       atmosphere = false
       sound.setAttribute('aria-pressed', 'false')
       sound.title = '开启环境声'
+      byId('sound-label').textContent = '环境声 · 关'
       sound.querySelector('[data-icon]')!.innerHTML = glyph('muted')
       announce('当前浏览器无法播放环境声')
     })
@@ -249,6 +335,10 @@ async function main() {
   capture.addEventListener('click', async () => {
     if (capture.disabled) { return }
     capture.disabled = true
+    if (panel === 'tools') {
+      setPanel(null)
+      panels.tools.trigger.focus({ preventScroll: true })
+    }
     try {
       const image = await globe.wallpaper()
       const url = URL.createObjectURL(image)
@@ -290,6 +380,8 @@ async function main() {
   wire('exit-clean', exitMode)
   wire('exit-tour', exitMode)
   wire('exit-flight', exitMode)
+  wire('tour-previous', () => stepTour(-1))
+  wire('tour-next', () => stepTour(1))
   wire('flight-route', () => globe.flight.resume())
   wire('flight-center', () => globe.flight.center())
   wire('flight-camera', () => {
@@ -322,7 +414,7 @@ async function main() {
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
   }
   canvas.addEventListener('pointerdown', event => {
-    if (mode === 'tour' || event.button !== 0) { return }
+    if (mode === 'tour' || (event.pointerType === 'mouse' && event.button !== 0) || pointers.size >= 2) { return }
     canvas.setPointerCapture(event.pointerId)
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pointers.size === 1) {
@@ -354,6 +446,7 @@ async function main() {
   })
   canvas.addEventListener('pointerup', event => {
     const tracked = pointers.delete(event.pointerId)
+    if (tracked) { pinch = 0 }
     if (tracked && !moved && mode === 'explore') {
       const site = globe.pick(event.clientX, event.clientY)
       if (site) {
@@ -363,8 +456,11 @@ async function main() {
     }
   })
   canvas.addEventListener('pointerleave', () => { hovered = 0 })
-  canvas.addEventListener('pointercancel', event => pointers.delete(event.pointerId))
-  canvas.addEventListener('lostpointercapture', event => pointers.delete(event.pointerId))
+  const cancelPointer = (event: PointerEvent) => {
+    if (pointers.delete(event.pointerId)) { pinch = 0 }
+  }
+  canvas.addEventListener('pointercancel', cancelPointer)
+  canvas.addEventListener('lostpointercapture', cancelPointer)
   canvas.addEventListener('wheel', event => {
     if (mode === 'tour') { return }
     event.preventDefault()
@@ -391,8 +487,14 @@ async function main() {
 
   window.addEventListener('keydown', event => {
     const key = event.key.toLowerCase()
+    if (root.dataset.render === 'static') { return }
     if (key === 'escape') {
-      exitMode()
+      if (panel) {
+        panels[panel].trigger.focus({ preventScroll: true })
+        setPanel(null)
+      } else {
+        exitMode()
+      }
       return
     }
     if (event.altKey || event.ctrlKey || event.metaKey) { return }
@@ -411,8 +513,7 @@ async function main() {
       return
     }
     if (mode === 'tour' && (key === 'arrowleft' || key === 'arrowright') && !event.repeat) {
-      const next = (tourIndex + (key === 'arrowright' ? 1 : -1) + sites.length) % sites.length
-      beginTourShot(next, performance.now())
+      stepTour(key === 'arrowright' ? 1 : -1)
       return
     }
     if (event.target === canvas) {
@@ -425,8 +526,13 @@ async function main() {
     }
   })
   window.addEventListener('keyup', event => globe.flight.release(event.key.toLowerCase()))
-  window.addEventListener('blur', () => globe.flight.clearInput())
+  window.addEventListener('blur', () => {
+    globe.flight.clearInput()
+    pointers.clear()
+    pinch = 0
+  })
 
+  showQuality()
   setSun(sunlight)
   showSite(0)
   boot.hidden = true
